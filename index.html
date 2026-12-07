@@ -660,6 +660,10 @@ const normalizeOrder = (o) => {
         userType: o.userType || 'cliente',
         userId: o.userId || o.clientId,
         status, date: o.createdAt || o.date, completedAt: o.completedAt,
+        // NUEVO (07/12/2026) — total real del pedido y adicional de recojo (vienen del backend)
+        totalReal: Number(o.price) || 0,
+        adicionalRecojo: Number(o.nightPickupSurcharge) || 0,
+        recojoPorCoordinar: !!o.pickupTarifaPorCoordinar,
         items: (o.items || []).map(it => ({
             id: it.id,
             exam: { id: it.examId || it.exam?.id, name: it.examName || it.exam?.name || 'Examen', subtitle: it.examSubtitle || it.exam?.subtitle || null },
@@ -1513,6 +1517,9 @@ const OrderCard = ({ order, onStatusChange, onSuccess, highlight, hideRecojo, hi
                   </div>
                 : <p className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 mb-2 inline-flex items-center gap-1"><i className="fas fa-box mr-1"></i>Para Recojo</p>
             )}
+            {/* NUEVO (07/12/2026) — adicional de recojo y total real del pedido */}
+            {order.adicionalRecojo>0&&<p className="text-xs mb-2"><i className="fas fa-moon text-amber-600 mr-1"></i><span className="text-amber-700">Adicional de recojo: S/ {order.adicionalRecojo.toFixed(2)}</span><span className="text-gray-500"> · Total: <strong className="text-gray-700">S/ {order.totalReal.toFixed(2)}</strong></span></p>}
+            {order.recojoPorCoordinar&&<p className="text-xs mb-2 text-amber-700"><i className="fas fa-circle-info mr-1"></i>Tarifa de recojo por coordinar (distrito fuera de cobertura)</p>}
             {order.invoiceRequested&&<p className="text-xs mb-2"><i className={`fas ${order.documentType==='boleta'?'fa-receipt text-cyan-600':'fa-file-invoice-dollar text-amber-600'} mr-1`}></i><span className={order.documentType==='boleta'?'text-cyan-700':'text-amber-700'}>{order.documentType==='boleta'?'Boleta':'Factura'} solicitada</span>{order.billingIdentifierValue&&<span className="text-gray-500 font-normal"> · {order.documentType==='boleta'?'DNI':'RUC'}: {order.billingIdentifierValue}</span>}</p>}
             <div className="flex items-center justify-between gap-2 mt-2">
                 <div className="flex flex-wrap gap-2">
