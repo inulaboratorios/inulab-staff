@@ -408,7 +408,19 @@ const api = {
     async call(method, path, body) {
         const opts = { method, headers: api.headers() };
         if (body) opts.body = JSON.stringify(body);
-        const r = await fetch(API_BASE + path, opts);
+        // FIX (21/12/2026) — las lecturas (GET) se cortan a los 60 s. Antes, si una
+        // conexión se quedaba colgada (red inestable, celular que se suspende), la
+        // carga de pedidos NUNCA terminaba y staff dejaba de actualizarse para
+        // siempre: los pedidos nuevos no aparecían hasta recargar la página.
+        let corte = null;
+        if (method === 'GET' && typeof AbortController !== 'undefined') {
+            const ctrl = new AbortController();
+            opts.signal = ctrl.signal;
+            corte = setTimeout(() => ctrl.abort(), 60000);
+        }
+        let r;
+        try { r = await fetch(API_BASE + path, opts); }
+        finally { if (corte) clearTimeout(corte); }
         if (!r.ok) {
             const text = await r.text().catch(() => '');
             throw new Error(text || `${method} ${path} → ${r.status}`);
@@ -3842,9 +3854,13 @@ const App = () => {
     // pide otra. Antes esa carga vieja pisaba el cambio y el pedido "volvía al
     // estado anterior" (se notaba sobre todo en modo Manual).
     const cambiosRef = useRef(0);
+    const cargaInicioRef = useRef(0);
     const loadOrders = async () => {
-        if (cargandoOrdersRef.current) { recargarDespuesRef.current = true; return; }
+        // FIX (21/12/2026) — si una carga lleva más de 90 s "en curso", se da por
+        // muerta y se lanza otra, para que staff nunca se quede congelado.
+        if (cargandoOrdersRef.current && Date.now() - cargaInicioRef.current < 90000) { recargarDespuesRef.current = true; return; }
         cargandoOrdersRef.current = true;
+        cargaInicioRef.current = Date.now();
         try { await loadOrdersReal(); }
         finally {
             cargandoOrdersRef.current = false;
