@@ -1572,7 +1572,7 @@ const OrderCard = ({ order, onStatusChange, onSuccess, highlight, hideRecojo, hi
 };
 
 
-const SeccionInicio = ({ orders, user, onGoTo }) => {
+const SeccionInicio = ({ orders, user, onGoTo, cargando }) => {
     const [selPdf, setSelPdf] = useState(null);
     const pending   = orders.filter(o => o.status !== 'completed');
     const completed = orders.filter(o => o.status === 'completed' && o.invoicePdf).sort((a,b) => new Date(b.completedAt||b.date)-new Date(a.completedAt||a.date));
@@ -1599,6 +1599,7 @@ const SeccionInicio = ({ orders, user, onGoTo }) => {
                     {pending.length>2&&<button onClick={()=>onGoTo('pedidos')} className="text-cyan-600 text-sm hover:text-cyan-700 font-medium">Ver todos →</button>}
                 </div>
                 {pending.length===0?(
+                    (cargando&&orders.length===0)?<div className="bg-white rounded-xl p-8 text-center border border-gray-200"><i className="fas fa-spinner fa-spin text-2xl text-gray-300 mb-2 block"></i><p className="text-gray-500 text-sm">Cargando…</p></div>:
                     <div className="bg-white rounded-xl p-8 text-center border border-gray-200"><i className="fas fa-check-circle text-3xl text-emerald-500 mb-2 block"></i><p className="text-gray-600 text-sm">Sin pedidos pendientes</p></div>
                 ):(
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1608,11 +1609,11 @@ const SeccionInicio = ({ orders, user, onGoTo }) => {
             </div>
             <div className="mb-6">
                 <div className="flex items-center justify-between mb-3"><h2 className="text-base font-bold text-gray-800 flex items-center gap-2">🟣 Último resultado</h2><button onClick={()=>onGoTo('resultados')} className="text-cyan-600 text-sm hover:text-cyan-700 font-medium">Ver todos →</button></div>
-                {!lastResultOrder?(<div className="bg-white rounded-xl p-8 text-center border border-gray-200"><i className="fas fa-file-medical text-3xl text-gray-300 mb-2 block"></i><p className="text-gray-600 text-sm">No hay resultados aún</p></div>):(() => {const item=lastResultOrder.items.find(it=>it.pdfData)||lastResultOrder.items[0];return(<div onClick={()=>item.pdfData&&setSelPdf({url:item.pdfData,title:item.exam?.name,sub:getPetFullName(item.pet)+' · '+lastResultOrder.userName,id:lastResultOrder.id,userId:lastResultOrder.userId,clientName:lastResultOrder.userName,examName:item.exam?.name,petName:getPetFullName(item.pet)})} className={`bg-white rounded-xl p-4 border border-gray-200 ${item.pdfData?'cursor-pointer hover:border-purple-400 hover:shadow-md':''} transition-all`}><div className="flex items-center gap-3"><PetPhoto photo={item.pet?.photo} size="lg"/><div className="flex-1 min-w-0"><p className="text-gray-800 font-semibold text-sm">{getPetFullName(item.pet)} <span className="text-gray-600 font-normal">· {lastResultOrder.userName}</span></p><p className="text-gray-600 text-xs truncate mt-0.5">{item.exam?.name}</p><p className="text-gray-500 text-xs mt-0.5">{limaDate(lastResultOrder.completedAt||lastResultOrder.date).toLocaleDateString('es-PE',{day:'numeric',month:'long',year:'numeric'})}</p></div>{item.pdfData&&<div className="w-8 h-8 bg-purple-100 rounded-xl flex items-center justify-center flex-shrink-0"><i className="fas fa-eye text-purple-600 text-sm"></i></div>}</div></div>);})()}
+                {cargando?(<div className="bg-white rounded-xl p-8 text-center border border-gray-200"><i className="fas fa-spinner fa-spin text-2xl text-gray-300 mb-2 block"></i><p className="text-gray-500 text-sm">Cargando…</p></div>):!lastResultOrder?(<div className="bg-white rounded-xl p-8 text-center border border-gray-200"><i className="fas fa-file-medical text-3xl text-gray-300 mb-2 block"></i><p className="text-gray-600 text-sm">No hay resultados aún</p></div>):(() => {const item=lastResultOrder.items.find(it=>it.pdfData)||lastResultOrder.items[0];return(<div onClick={()=>item.pdfData&&setSelPdf({url:item.pdfData,title:item.exam?.name,sub:getPetFullName(item.pet)+' · '+lastResultOrder.userName,id:lastResultOrder.id,userId:lastResultOrder.userId,clientName:lastResultOrder.userName,examName:item.exam?.name,petName:getPetFullName(item.pet)})} className={`bg-white rounded-xl p-4 border border-gray-200 ${item.pdfData?'cursor-pointer hover:border-purple-400 hover:shadow-md':''} transition-all`}><div className="flex items-center gap-3"><PetPhoto photo={item.pet?.photo} size="lg"/><div className="flex-1 min-w-0"><p className="text-gray-800 font-semibold text-sm">{getPetFullName(item.pet)} <span className="text-gray-600 font-normal">· {lastResultOrder.userName}</span></p><p className="text-gray-600 text-xs truncate mt-0.5">{item.exam?.name}</p><p className="text-gray-500 text-xs mt-0.5">{limaDate(lastResultOrder.completedAt||lastResultOrder.date).toLocaleDateString('es-PE',{day:'numeric',month:'long',year:'numeric'})}</p></div>{item.pdfData&&<div className="w-8 h-8 bg-purple-100 rounded-xl flex items-center justify-center flex-shrink-0"><i className="fas fa-eye text-purple-600 text-sm"></i></div>}</div></div>);})()}
             </div>
             <div className="mb-6">
                 <div className="flex items-center justify-between mb-3"><h2 className="text-base font-bold text-gray-800 flex items-center gap-2">🟡 Último comprobante</h2><button onClick={()=>onGoTo('facturacion')} className="text-cyan-600 text-sm hover:text-cyan-700 font-medium">Ver todos →</button></div>
-                {!lastInvoiceOrder?(<div className="bg-white rounded-xl p-8 text-center border border-gray-200"><i className="fas fa-receipt text-3xl text-gray-300 mb-2 block"></i><p className="text-gray-600 text-sm">No hay comprobantes aún</p></div>):(<div onClick={()=>setSelPdf({url:lastInvoiceOrder.invoicePdf,title:lastInvoiceOrder.documentType==='boleta'?'Boleta':'Factura',sub:lastInvoiceOrder.userName,icon:lastInvoiceOrder.documentType==='boleta'?'fa-receipt':'fa-file-invoice-dollar',id:lastInvoiceOrder.id,userId:lastInvoiceOrder.userId,clientName:lastInvoiceOrder.userName,examName:lastInvoiceOrder.items?.[0]?.exam?.name||'',petName:getPetFullName(lastInvoiceOrder.items?.[0]?.pet)})} className="bg-white rounded-xl p-4 border border-gray-200 cursor-pointer hover:border-amber-400 hover:shadow-md transition-all"><div className="flex items-center gap-3"><div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${lastInvoiceOrder.documentType==='boleta'?'bg-cyan-100':'bg-amber-100'}`}><i className={`fas ${lastInvoiceOrder.documentType==='boleta'?'fa-receipt text-cyan-600':'fa-file-invoice-dollar text-amber-600'}`}></i></div><div className="flex-1 min-w-0"><p className="text-gray-800 font-semibold text-sm">{lastInvoiceOrder.documentType==='boleta'?'Boleta':'Factura'} <span className="text-gray-600 font-normal">· {lastInvoiceOrder.items?.[0]?.exam?.name||''}</span></p><p className="text-gray-600 text-xs mt-0.5">{getPetFullName(lastInvoiceOrder.items?.[0]?.pet)} · {lastInvoiceOrder.userName}</p><p className="text-gray-500 text-xs mt-0.5">{limaDate(lastInvoiceOrder.completedAt||lastInvoiceOrder.date).toLocaleDateString('es-PE',{day:'numeric',month:'long',year:'numeric'})}</p></div><i className="fas fa-eye text-amber-600 text-sm flex-shrink-0"></i></div></div>)}
+                {cargando?(<div className="bg-white rounded-xl p-8 text-center border border-gray-200"><i className="fas fa-spinner fa-spin text-2xl text-gray-300 mb-2 block"></i><p className="text-gray-500 text-sm">Cargando…</p></div>):!lastInvoiceOrder?(<div className="bg-white rounded-xl p-8 text-center border border-gray-200"><i className="fas fa-receipt text-3xl text-gray-300 mb-2 block"></i><p className="text-gray-600 text-sm">No hay comprobantes aún</p></div>):(<div onClick={()=>setSelPdf({url:lastInvoiceOrder.invoicePdf,title:lastInvoiceOrder.documentType==='boleta'?'Boleta':'Factura',sub:lastInvoiceOrder.userName,icon:lastInvoiceOrder.documentType==='boleta'?'fa-receipt':'fa-file-invoice-dollar',id:lastInvoiceOrder.id,userId:lastInvoiceOrder.userId,clientName:lastInvoiceOrder.userName,examName:lastInvoiceOrder.items?.[0]?.exam?.name||'',petName:getPetFullName(lastInvoiceOrder.items?.[0]?.pet)})} className="bg-white rounded-xl p-4 border border-gray-200 cursor-pointer hover:border-amber-400 hover:shadow-md transition-all"><div className="flex items-center gap-3"><div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${lastInvoiceOrder.documentType==='boleta'?'bg-cyan-100':'bg-amber-100'}`}><i className={`fas ${lastInvoiceOrder.documentType==='boleta'?'fa-receipt text-cyan-600':'fa-file-invoice-dollar text-amber-600'}`}></i></div><div className="flex-1 min-w-0"><p className="text-gray-800 font-semibold text-sm">{lastInvoiceOrder.documentType==='boleta'?'Boleta':'Factura'} <span className="text-gray-600 font-normal">· {lastInvoiceOrder.items?.[0]?.exam?.name||''}</span></p><p className="text-gray-600 text-xs mt-0.5">{getPetFullName(lastInvoiceOrder.items?.[0]?.pet)} · {lastInvoiceOrder.userName}</p><p className="text-gray-500 text-xs mt-0.5">{limaDate(lastInvoiceOrder.completedAt||lastInvoiceOrder.date).toLocaleDateString('es-PE',{day:'numeric',month:'long',year:'numeric'})}</p></div><i className="fas fa-eye text-amber-600 text-sm flex-shrink-0"></i></div></div>)}
             </div>
             {selPdf&&<PdfModal title={selPdf.title} subtitle={selPdf.sub} icon={selPdf.icon||'fa-file-pdf'} pdfUrl={selPdf.url} orderId={selPdf.id} userId={selPdf.userId} clientName={selPdf.clientName} examName={selPdf.examName} petName={selPdf.petName} onClose={()=>setSelPdf(null)}/>}
         </div>
@@ -3737,8 +3738,8 @@ const App = () => {
     // Al volver a la pestaña se refresca al toque.
     useEffect(() => {
         if (!auth) return;
-        const t = setInterval(() => { if (!document.hidden) loadOrders(); }, 15000);
-        const alVolver = () => { if (!document.hidden) loadOrders(); };
+        const t = setInterval(() => { if (!document.hidden) loadOrders(false); }, 15000);
+        const alVolver = () => { if (!document.hidden) loadOrders(false); };
         document.addEventListener('visibilitychange', alVolver);
         return () => { clearInterval(t); document.removeEventListener('visibilitychange', alVolver); };
     }, [auth]);
@@ -3807,7 +3808,7 @@ const App = () => {
                     }
                 });
                 playBeep();
-                loadOrders();
+                loadOrders(false);
                 setTimeout(() => setNuevoPedidoAlerta(null), 6000);
             }
             ultimaRevisionRef.current = data.servidorHoraActual;
@@ -3855,35 +3856,68 @@ const App = () => {
     // estado anterior" (se notaba sobre todo en modo Manual).
     const cambiosRef = useRef(0);
     const cargaInicioRef = useRef(0);
-    const loadOrders = async () => {
+    // NUEVO (30/12/2026) — carga liviana. Antes, cada 15 s se bajaban TODOS los
+    // pedidos de la historia (más de 1 MB y ~10 s cada vez). Ahora el refresco
+    // automático trae solo los pendientes (unos KB, al toque) y los mezcla con
+    // lo que ya hay; el historial completo se baja al abrir staff, cada 3 min,
+    // después de una acción (subir PDF, factura, etc.) o con el botón de recargar.
+    const ordersRef = useRef([]);
+    useEffect(() => { ordersRef.current = orders; }, [orders]);
+    const ultimaCompletaRef = useRef(0);
+    const recargarCompletaRef = useRef(false);
+    const loadOrders = async (completa = true) => {
+        completa = completa !== false;
         // FIX (21/12/2026) — si una carga lleva más de 90 s "en curso", se da por
         // muerta y se lanza otra, para que staff nunca se quede congelado.
-        if (cargandoOrdersRef.current && Date.now() - cargaInicioRef.current < 90000) { recargarDespuesRef.current = true; return; }
+        if (cargandoOrdersRef.current && Date.now() - cargaInicioRef.current < 90000) { recargarDespuesRef.current = true; if (completa) recargarCompletaRef.current = true; return; }
         cargandoOrdersRef.current = true;
         cargaInicioRef.current = Date.now();
-        try { await loadOrdersReal(); }
+        try { await loadOrdersReal(completa); }
         finally {
             cargandoOrdersRef.current = false;
-            if (recargarDespuesRef.current) { recargarDespuesRef.current = false; loadOrders(); }
+            if (recargarDespuesRef.current) {
+                const c = recargarCompletaRef.current;
+                recargarDespuesRef.current = false; recargarCompletaRef.current = false;
+                loadOrders(c);
+            }
         }
     };
-    const loadOrdersReal = async () => {
+    const loadOrdersReal = async (completa = true) => {
         const version = cambiosRef.current;
         const vieja = () => {
-            if (cambiosRef.current !== version) { recargarDespuesRef.current = true; return true; }
+            if (cambiosRef.current !== version) { recargarDespuesRef.current = true; recargarCompletaRef.current = true; return true; }
             return false;
         };
+        let pend = null;
         try {
             const dataPending = await api.getOrdersPending();
             const rawPending = Array.isArray(dataPending) ? dataPending : (dataPending.orders || []);
             if (vieja()) return;
-            setPendingPreview(rawPending.map(normalizeOrder));
+            pend = rawPending.map(normalizeOrder);
         } catch (e) { console.error('Error cargando pedidos pendientes:', e.message); }
+
+        const tieneHistorial = ordersRef.current.length > 0;
+        if (!tieneHistorial || Date.now() - ultimaCompletaRef.current > 180000 || !pend) completa = true;
+
+        if (pend && tieneHistorial && !completa) {
+            const ids = new Set(pend.map(o => o.id));
+            // Si un pedido que estaba pendiente ya no viene, se completó: ahí sí
+            // hace falta el historial completo para tener sus datos al día.
+            const seCompleto = ordersRef.current.some(o => o.status !== 'completed' && !ids.has(o.id));
+            if (!seCompleto) {
+                setOrders(prev => [...pend, ...prev.filter(o => !ids.has(o.id) && o.status === 'completed')]
+                    .sort((a, b) => new Date(b.date) - new Date(a.date)));
+                setPendingPreview(null);
+                return;
+            }
+        }
+        if (pend && !tieneHistorial) setPendingPreview(pend);
         try {
             const data = await api.getOrders();
             const raw = Array.isArray(data) ? data : (data.orders || []);
             if (vieja()) return;
             setOrders(raw.map(normalizeOrder));
+            ultimaCompletaRef.current = Date.now();
             setPendingPreview(null);
         } catch (e) { console.error('Error cargando pedidos:', e.message); }
     };
@@ -4020,7 +4054,7 @@ const App = () => {
                 </div>
                 <div className="flex-1 flex flex-col min-w-0 min-h-0">
                     <div className="flex-1 min-h-0 overflow-hidden" style={{position:'relative'}}>
-                        {view==='inicio'       && <SeccionInicio     orders={orders} user={user} onGoTo={(s)=>setView(s)} />}
+                        {view==='inicio'       && <SeccionInicio     orders={orders.length?orders:(pendingPreview||[])} cargando={!orders.length} user={user} onGoTo={(s)=>setView(s)} />}
                         {view==='pedidos'       && <SeccionPedidos    orders={orders.length?orders:(pendingPreview||[])} onStatusChange={handleStatusChange} onSuccess={m=>{setSuccess(m);setTimeout(()=>setSuccess(''),4000);loadOrders();}} onRefresh={loadOrders}/>}
                         {view==='pacientes'     && <SeccionPacientes  orders={orders} onSuccess={m=>{setSuccess(m);setTimeout(()=>setSuccess(''),4000);loadOrders();}}/>}
                         {view==='resultados'    && <SeccionResultados orders={orders}/>}
