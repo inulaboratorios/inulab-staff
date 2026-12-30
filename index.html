@@ -1423,6 +1423,8 @@ const TrackingModal = ({ order, onClose, onCommentSaved }) => {
 
 
 // NUEVO (30/12/2026) — eliminar un pedido desde staff, con doble confirmación.
+// Solo pedidos que todavía no empezaron (pendiente o moto asignada): desde que
+// la moto sale ("Moto en camino") ya no se pueden borrar.
 // Paso 1: muestra qué se va a borrar. Paso 2: pregunta otra vez "¿Estás seguro?".
 // El backend no deja borrar pedidos con factura/boleta vinculada.
 const EliminarPedidoModal = ({ order, onClose, onDeleted }) => {
@@ -1447,7 +1449,7 @@ const EliminarPedidoModal = ({ order, onClose, onDeleted }) => {
                 <div className="bg-gray-50 rounded-xl p-3 mb-4 text-sm">
                     <p className="text-gray-800 font-semibold">{order.userName}</p>
                     <p className="text-gray-500 text-xs mb-2">{fecha}</p>
-                    {(order.items||[]).map((it,i)=>(<p key={i} className="text-gray-700 text-xs">• {getPetFullName(it.pet)?getPetFullName(it.pet)+' · ':''}{resolverNombreExamen(it.exam?.name)}{it.pdfData?' (con resultado)':''}</p>))}
+                    {(order.items||[]).map((it,i)=>(<p key={i} className="text-gray-700 text-xs">• {getPetFullName(it.pet)?getPetFullName(it.pet)+' · ':''}{resolverNombreExamen(it.exam?.name)}</p>))}
                 </div>
                 <p className="text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-xs mb-4"><i className="fas fa-triangle-exclamation mr-1"></i>Se borra para siempre, también de la app del cliente. No se puede recuperar.</p>
                 {paso===1?(
@@ -1618,7 +1620,7 @@ const OrderCard = ({ order, onStatusChange, onSuccess, highlight, hideRecojo, hi
                         <button onClick={()=>hasAntecedentes&&setShowAntecedentes(true)} title={hasAntecedentes?'Ver antecedentes clínicos':'Sin antecedentes clínicos'} className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${hasAntecedentes?'bg-amber-100 hover:bg-amber-200 text-amber-600 cursor-pointer':'bg-gray-100 text-gray-300 cursor-default'}`}><i className="fas fa-clipboard-list text-xs"></i></button>
                     ); })()}
                     {order.status!=='completed'&&<button onClick={()=>setShowTracking(true)} className="w-8 h-8 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg flex items-center justify-center transition-colors" title="Tracking"><i className="fas fa-motorcycle text-xs"></i></button>}
-                    {!hideItemActions&&<button onClick={()=>setShowEliminar(true)} className="w-8 h-8 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg flex items-center justify-center transition-colors" title="Eliminar pedido"><i className="fas fa-trash text-xs"></i></button>}
+                    {!hideItemActions&&['pending','assigned'].includes(order.status)&&<button onClick={()=>setShowEliminar(true)} className="w-8 h-8 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg flex items-center justify-center transition-colors" title="Eliminar pedido"><i className="fas fa-trash text-xs"></i></button>}
                 </div>
             </div>
             {uploadItem&&<UploadSingleResultModal order={order} item={uploadItem} onClose={()=>setUploadItem(null)} onSuccess={onSuccess}/>}
