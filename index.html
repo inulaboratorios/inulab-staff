@@ -460,6 +460,7 @@ const api = {
     getAdmins:        ()        => api.call("GET", "/api/Users/lista-admins").catch(() => []),
     registrar:        (data)    => api.call('POST', '/api/Auth/registrarse', data),
     eliminarUsuario:  (id)      => api.call('DELETE', `/api/Users/${id}`),
+    eliminarPedido:   (id)      => api.call('DELETE', `/api/Orders/${id}`),
     editarUsuario:    (id, data) => api.call('PUT', `/api/Users/${id}`, data),
     diferirPedido:    (id)       => api.call('PATCH', `/api/Facturas/diferir/${id}`),
     getPorConsolidar: ()         => api.call('GET',   '/api/Facturas/por-consolidar'),
@@ -1421,7 +1422,64 @@ const TrackingModal = ({ order, onClose, onCommentSaved }) => {
 
 
 
+// NUEVO (30/12/2026) — eliminar un pedido desde staff, con doble confirmación.
+// Paso 1: muestra qué se va a borrar. Paso 2: pregunta otra vez "¿Estás seguro?".
+// El backend no deja borrar pedidos con factura/boleta vinculada.
+const EliminarPedidoModal = ({ order, onClose, onDeleted }) => {
+    const [paso, setPaso] = useState(1);
+    const [borrando, setBorrando] = useState(false);
+    const [error, setError] = useState('');
+    const fecha = new Date(order.date).toLocaleString('es-PE',{timeZone:'America/Lima',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    const confirmar = async () => {
+        if (borrando) return;
+        setBorrando(true); setError('');
+        try { await api.eliminarPedido(order.id); onDeleted(); }
+        catch (e) { setError(e.message || 'No se pudo eliminar'); setBorrando(false); }
+    };
+    return (
+        <ModalPortal>
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[200] p-4" onClick={e=>{if(e.target===e.currentTarget&&!borrando)onClose();}}>
+            <div className="bg-white rounded-2xl w-full max-w-md border border-gray-200 shadow-2xl p-6">
+                <div className="flex items-center gap-3 mb-4">
+                    <div className="w-11 h-11 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0"><i className="fas fa-trash text-red-600"></i></div>
+                    <div><h2 className="text-gray-800 font-bold">Eliminar pedido</h2><p className="text-gray-500 text-xs">{paso===1?'Paso 1 de 2':'Paso 2 de 2'}</p></div>
+                </div>
+                <div className="bg-gray-50 rounded-xl p-3 mb-4 text-sm">
+                    <p className="text-gray-800 font-semibold">{order.userName}</p>
+                    <p className="text-gray-500 text-xs mb-2">{fecha}</p>
+                    {(order.items||[]).map((it,i)=>(<p key={i} className="text-gray-700 text-xs">• {getPetFullName(it.pet)?getPetFullName(it.pet)+' · ':''}{resolverNombreExamen(it.exam?.name)}{it.pdfData?' (con resultado)':''}</p>))}
+                </div>
+                <p className="text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-xs mb-4"><i className="fas fa-triangle-exclamation mr-1"></i>Se borra para siempre, también de la app del cliente. No se puede recuperar.</p>
+                {paso===1?(
+                    <div className="flex gap-3">
+                        <button onClick={onClose} className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl text-sm font-semibold">Cancelar</button>
+                        <button onClick={()=>setPaso(2)} className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-bold">Sí, quiero eliminarlo</button>
+                    </div>
+                ):(
+                    <>
+                        <div className="bg-red-50 border-2 border-red-300 rounded-xl p-4 mb-3 text-center">
+                            <i className="fas fa-circle-question text-red-500 text-2xl mb-2 block"></i>
+                            <p className="text-red-800 font-bold text-sm">¿Estás seguro que deseas eliminar este pedido?</p>
+                            <p className="text-red-600 text-xs mt-1">Esta acción no se puede deshacer.</p>
+                        </div>
+                        {error&&<p className="text-red-600 text-xs mb-3"><i className="fas fa-circle-exclamation mr-1"></i>{error}</p>}
+                        <div className="flex gap-3">
+                            <button onClick={onClose} disabled={borrando} className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl text-sm font-semibold disabled:opacity-50">No, cancelar</button>
+                            <button onClick={confirmar} disabled={borrando} className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-bold disabled:opacity-40">
+                                {borrando?<><i className="fas fa-spinner fa-spin mr-1"></i>Eliminando...</>:<><i className="fas fa-trash mr-1"></i>Sí, eliminar</>}
+                            </button>
+                        </div>
+                    </>
+                )}
+            </div>
+        </div>
+        </ModalPortal>
+    );
+};
+
 const OrderCard = ({ order, onStatusChange, onSuccess, highlight, hideRecojo, hideItemActions, hideBilling }) => {
+    const [showEliminar, setShowEliminar] = useState(false);
+    const [eliminadoLocal, setEliminadoLocal] = useState(false);
     const [uploadItem, setUploadItem] = useState(null);
     const [sendingItemId, setSendingItemId] = useState(null);
     // NUEVO — se marca al toque en la tarjeta, sin esperar la recarga completa,
@@ -1465,6 +1523,7 @@ const OrderCard = ({ order, onStatusChange, onSuccess, highlight, hideRecojo, hi
     const badgeInfo = (order.status==='completed'&&sentCount>0&&!allSent)
         ? {label:`Falta enviar ${totalCount-sentCount} de ${totalCount}`, bg:'bg-amber-100', color:'text-amber-700', icon:'fa-hourglass-half'}
         : si;
+    if (eliminadoLocal) return null;
     return (
         <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-200 transition-all" style={highlight?{animation:'highlightFlash 1.4s ease-in-out'}:{}}>
             <div className="flex items-start justify-between gap-2 mb-3">
@@ -1559,6 +1618,7 @@ const OrderCard = ({ order, onStatusChange, onSuccess, highlight, hideRecojo, hi
                         <button onClick={()=>hasAntecedentes&&setShowAntecedentes(true)} title={hasAntecedentes?'Ver antecedentes clínicos':'Sin antecedentes clínicos'} className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${hasAntecedentes?'bg-amber-100 hover:bg-amber-200 text-amber-600 cursor-pointer':'bg-gray-100 text-gray-300 cursor-default'}`}><i className="fas fa-clipboard-list text-xs"></i></button>
                     ); })()}
                     {order.status!=='completed'&&<button onClick={()=>setShowTracking(true)} className="w-8 h-8 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg flex items-center justify-center transition-colors" title="Tracking"><i className="fas fa-motorcycle text-xs"></i></button>}
+                    {!hideItemActions&&<button onClick={()=>setShowEliminar(true)} className="w-8 h-8 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg flex items-center justify-center transition-colors" title="Eliminar pedido"><i className="fas fa-trash text-xs"></i></button>}
                 </div>
             </div>
             {uploadItem&&<UploadSingleResultModal order={order} item={uploadItem} onClose={()=>setUploadItem(null)} onSuccess={onSuccess}/>}
@@ -1567,6 +1627,7 @@ const OrderCard = ({ order, onStatusChange, onSuccess, highlight, hideRecojo, hi
             {showPdf&&<PdfModal title={showPdf.title} subtitle={showPdf.sub} icon={showPdf.icon||'fa-file-pdf'} pdfUrl={showPdf.url} orderId={showPdf.id} userId={showPdf.userId} clientName={showPdf.clientName} examName={showPdf.examName} petName={showPdf.petName} onClose={()=>setShowPdf(null)}/>}
             {showTracking&&<TrackingModal order={order} onClose={()=>setShowTracking(false)}/>}
             {showAntecedentes&&<AntecedentesModal order={order} onClose={()=>setShowAntecedentes(false)}/>}
+            {showEliminar&&<EliminarPedidoModal order={order} onClose={()=>setShowEliminar(false)} onDeleted={()=>{setShowEliminar(false);setEliminadoLocal(true);onSuccess&&onSuccess('🗑️ Pedido eliminado');}}/>}
         </div>
     );
 };
